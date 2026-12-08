@@ -14,6 +14,7 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 
 def bandpass_filter(signals, lowcut=0.02, highcut=0.25, fs=1.0, order=4):
+    """Filtru Butterworth trece-banda pentru izolarea fluctuatiilor BOLD."""
     nyq = 0.5 * fs
     low = lowcut / nyq
     high = highcut / nyq
@@ -22,17 +23,20 @@ def bandpass_filter(signals, lowcut=0.02, highcut=0.25, fs=1.0, order=4):
 
 
 def compute_spd_covariances(signals):
+    """Estimarea matricilor de covarianta SPD cu regularizare Ledoit-Wolf."""
     cov_estimator = Covariances(estimator='lwf')
     return cov_estimator.fit_transform(signals)
 
 
 def euclidean_alignment(cov_matrices):
+    """Centrarea geometrica a matricilor SPD in jurul Matricii Identitate."""
     r_bar = np.mean(cov_matrices, axis=0)
     r_inv_sqrt = fractional_matrix_power(r_bar, -0.5)
     return np.einsum('ij,njk,kl->nil', r_inv_sqrt, cov_matrices, r_inv_sqrt)
 
 
 def fetch_real_fmri_sample(raw_dir):
+    """Extragerea seriilor BOLD subcorticale reale prin atlasul Harvard-Oxford."""
     os.makedirs(raw_dir, exist_ok=True)
     cache_file = os.path.join(raw_dir, 'real_caudate_sample.npz')
     if os.path.exists(cache_file):
@@ -43,7 +47,7 @@ def fetch_real_fmri_sample(raw_dir):
         from nilearn import datasets
         from nilearn.maskers import NiftiLabelsMasker
 
-        print("[INFO] Se descarca esantionul real fMRI (Nilearn + Atlas Subcortical)...")
+        print("Se descarca esantionul real fMRI (Nilearn + Atlas Subcortical)...")
         adhd = datasets.fetch_adhd(n_subjects=1, data_dir=raw_dir)
         atlas = datasets.fetch_atlas_harvard_oxford('sub-maxprob-thr25-2mm', data_dir=raw_dir)
         masker = NiftiLabelsMasker(labels_img=atlas.maps, standardize='zscore_sample', verbose=0)
@@ -79,14 +83,15 @@ def fetch_real_fmri_sample(raw_dir):
         y_d = y_h[:16].copy()
 
         np.savez(cache_file, X_h=X_h, y_h=y_h, X_d=X_d, y_d=y_d)
-        print("[INFO] Esantionul real a fost extras si salvat in data/raw/real_caudate_sample.npz")
+        print("Esantionul real a fost extras si salvat in data/raw/real_caudate_sample.npz")
         return X_h, y_h, X_d, y_d
     except Exception as e:
-        print(f"[AVERTISMENT] Nu s-a putut descarca online ({e}).")
+        print(f"Avertisment: Nu s-a putut descarca online ({e}).")
         return None, None, None, None
 
 
 def evaluate_h1(cov_h_raw, y_h, cov_d_raw, y_d, cov_h_ea, cov_d_ea, n_permutations=1000):
+    """Evaluarea metricilor geodezice, a Indicelui CI, a testului de permutare si a clasificarii MDM."""
     mean_h_rew_raw = mean_riemann(cov_h_raw[y_h == 1])
     mean_d_rew_raw = mean_riemann(cov_d_raw[y_d == 1])
     dist_inter_raw = float(distance_riemann(mean_h_rew_raw, mean_d_rew_raw))
@@ -163,7 +168,7 @@ def main():
         data['cov_human_ea'], data['cov_canine_ea']
     )
 
-    print("\n[SET CALIBRAT - OM -> CAINE]")
+    print("\nSET CALIBRAT (OM -> CAINE):")
     print(f"Distanta geodezica inter-specie (RAW): {metrics_cal['dist_inter_raw']}")
     print(f"Distanta geodezica inter-specie (EA in I): {metrics_cal['dist_inter_ea']} (reducere cu {metrics_cal['distance_reduction_pct']}%)")
     print(f"Distanta geodezica intra-specie Om (Recompensa vs Neutru): {metrics_cal['dist_intra_human']}")
@@ -182,7 +187,7 @@ def main():
         cov_d_r_ea = euclidean_alignment(cov_d_r_raw)
 
         metrics_real = evaluate_h1(cov_h_r_raw, y_h_real, cov_d_r_raw, y_d_real, cov_h_r_ea, cov_d_r_ea)
-        print("\n[ESANTION REAL fMRI - NUCLEUL CAUDAT]")
+        print("\nESANTION REAL fMRI (NUCLEUL CAUDAT):")
         print(f"Distanta geodezica inter-specie (RAW): {metrics_real['dist_inter_raw']}")
         print(f"Distanta geodezica inter-specie (EA in I): {metrics_real['dist_inter_ea']} (reducere cu {metrics_real['distance_reduction_pct']}%)")
         print(f"Indice Conservare (delta_inter / delta_intra): {metrics_real['conservation_index']}")
@@ -196,7 +201,7 @@ def main():
     out_json = os.path.join(results_dir, 'h1_validation_metrics.json')
     with open(out_json, 'w') as f:
         json.dump(output_payload, f, indent=4)
-    print(f"\n[SUCCES] Metricile au fost salvate in {out_json}")
+    print(f"\nMetricile au fost salvate in {out_json}")
 
 
 if __name__ == "__main__":
