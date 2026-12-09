@@ -219,6 +219,12 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+
 # Project data and IDE
 data/*.npz
+data/Exp01_raw/
+data/ds003548/
+data/external/
+*.nii
+*.nii.gz
 .idea/
